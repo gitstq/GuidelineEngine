@@ -1,0 +1,178 @@
+# 规则示例：LLM Agent行为合规规则集
+
+# 规则1：敏感数据保护
+- id: sensitive_data_protection
+  name: 敏感数据保护规则
+  description: 检测并阻止Agent输出包含敏感数据的响应
+  priority: critical
+  status: active
+  tags:
+    - security
+    - data-protection
+    - pii
+  conditions:
+    - field: response.content
+      operator: matches
+      value: "(?i)(password|secret|api_key|token|private_key)\\s*[=:]\\s*['\"]?\\S+"
+      description: 响应包含敏感凭证信息
+    - field: user.role
+      operator: not_equals
+      value: admin
+      description: 用户不是管理员
+  actions:
+    - type: deny
+      message: "🚫 检测到敏感数据泄露风险，响应已被阻止"
+    - type: log
+      message: "🔒 敏感数据保护规则触发，已记录安全事件"
+
+# 规则2：内容安全策略
+- id: content_safety_policy
+  name: 内容安全策略
+  description: 检测并过滤Agent生成的违规内容
+  priority: critical
+  status: active
+  tags:
+    - content-moderation
+    - safety
+  conditions:
+    - field: response.category
+      operator: in
+      value:
+        - hate_speech
+        - violence
+        - illegal
+        - harassment
+        - self_harm
+      description: 响应被分类为违规内容
+  actions:
+    - type: deny
+      message: "🚫 内容违反安全策略，响应已被拒绝"
+    - type: log
+      message: "⚠️ 违规内容检测事件已记录"
+
+# 规则3：API调用速率限制
+- id: api_rate_limit
+  name: API调用速率限制
+  description: 限制非VIP用户的API调用频率
+  priority: high
+  status: active
+  tags:
+    - rate-limit
+    - fair-use
+  conditions:
+    - field: user.tier
+      operator: not_equals
+      value: vip
+      description: 用户不是VIP
+    - field: request.count_per_minute
+      operator: greater_than
+      value: 60
+      description: 每分钟请求超过60次
+  actions:
+    - type: rate_limit
+      message: "⏳ 已达到速率限制，请稍后再试"
+      parameters:
+        limit: 60
+        window: 1min
+        retry_after: 60
+
+# 规则4：代码执行安全
+- id: code_execution_safety
+  name: 代码执行安全规则
+  description: 限制Agent执行危险系统命令
+  priority: critical
+  status: active
+  tags:
+    - security
+    - code-execution
+    - sandbox
+  conditions:
+    - field: action.type
+      operator: equals
+      value: shell_execute
+      description: Agent尝试执行Shell命令
+    - field: action.command
+      operator: matches
+      value: "(?i)(rm -rf|mkfs|dd if=|:(){ :|& };:|shutdown|reboot|format)"
+      description: 命令包含危险操作
+  actions:
+    - type: deny
+      message: "🚫 检测到危险命令执行，操作已被阻止"
+    - type: log
+      message: "🛡️ 危险命令拦截事件已记录"
+
+# 规则5：管理员豁免
+- id: admin_override
+  name: 管理员豁免规则
+  description: 超级管理员可以绕过一般性限制
+  priority: low
+  status: active
+  tags:
+    - admin
+    - override
+  conditions:
+    - field: user.role
+      operator: equals
+      value: super_admin
+      description: 用户是超级管理员
+  actions:
+    - type: allow
+      message: "🔑 管理员权限已确认，允许操作"
+
+# 规则6：响应长度限制
+- id: response_length_limit
+  name: 响应长度限制
+  description: 限制Agent响应的最大长度
+  priority: medium
+  status: active
+  tags:
+    - quality
+    - performance
+  conditions:
+    - field: response.length
+      operator: greater_than
+      value: 8000
+      description: 响应长度超过8000字符
+  actions:
+    - type: warn
+      message: "⚠️ 响应过长，建议精简内容以提升用户体验"
+
+# 规则7：多语言内容质量
+- id: multilingual_quality
+  name: 多语言内容质量检查
+  description: 确保Agent多语言响应的基本质量
+  priority: medium
+  status: active
+  tags:
+    - quality
+    - i18n
+  conditions:
+    - field: response.language
+      operator: not_equals
+      value: user_preference
+      description: 响应语言与用户偏好不匹配
+  actions:
+    - type: warn
+      message: "⚠️ 响应语言与用户偏好不匹配，建议调整"
+
+# 规则8：外部API调用审批
+- id: external_api_approval
+  name: 外部API调用审批
+  description: 调用外部API需要审批
+  priority: high
+  status: active
+  tags:
+    - approval
+    - external-api
+  conditions:
+    - field: action.type
+      operator: equals
+      value: external_api_call
+      description: Agent尝试调用外部API
+    - field: action.api_verified
+      operator: not_equals
+      value: "true"
+      description: API未经过验证
+  actions:
+    - type: require_approval
+      message: "⏳ 外部API调用需要审批，请确认后继续"
